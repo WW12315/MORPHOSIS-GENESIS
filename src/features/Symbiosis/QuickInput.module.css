@@ -1,0 +1,95 @@
+.quick {
+  position: absolute;
+  bottom: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: clamp(420px, 39vw, 760px);
+  padding: 12px 20px;
+  background: #f6f7f4ed;
+  backdrop-filter: blur(18px);
+  border-radius: 12px;
+  box-shadow:
+    0 12px 48px #1b24231e,
+    inset 0 0 0 1px #35413d26;
+  pointer-events: auto;
+  z-index: 6;
+}
+/* Keep action and storage feedback clear of the persistent composer. */
+:global(#chrome):has(.quick) ~ :global(#message) {
+  bottom: calc(14% + 76px);
+  max-width: min(78vw, 680px);
+  overflow-wrap: anywhere;
+}
+.quick span {
+  color: #ed502e;
+  font: 22px var(--mono);
+}
+.quick input {
+  flex: 1;
+  outline: 0;
+  border: 0;
+  background: none;
+  height: 36px;
+  font: 500 clamp(15px, 1.11vw, 20px) var(--normal);
+  color: #202423;
+  user-select: text;
+}
+.quick button {
+  height: 30px;
+  width: 28px;
+  justify-content: center;
+  color: #202423;
+}
+.quick button:hover {
+  color: #ef512d;
+}
+.quick svg {
+  width: 21px;
+  height: 21px;
+}
+.thought {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  max-width: 29vw;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  z-index: 4;
+  letter-spacing: 0.12em;
+  line-height: 1.65;
+  font-size: clamp(16px, 1.28vw, 26px);
+  font-weight: 500;
+  text-shadow: 0 0 4px #fff;
+  color: #232726;
+  animation: drift 0.6s ease-out both;
+  padding: 10px 14px;
+  background: linear-gradient(100deg, #f6f7f4f5, #f6f7f4ba);
+  box-shadow: 0 0 24px 12px #f6f7f48c;
+  border-left: 2px solid #f15a36;
+  backdrop-filter: blur(12px);
+}
+@keyframes drift {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    letter-spacing: 0.32em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thought {
+    animation: none;
+  }
+}
+@media (max-width: 500px) {
+  .quick { width: calc(100vw - 2 * var(--wide)); padding: 8px 13px; gap: 8px; }
+  .quick input { min-width: 0; font-size: 16px; }
+  .thought { max-width: 48vw; font-size: 14px; }
+}
+
+@media (max-width: 860px) and (min-height: 530px) and (max-aspect-ratio: 1/1) {
+  :global(#chrome):has(.quick) :global(#advance),
+  :global(#chrome):has(.quick) :global(.tools) { visibility: hidden; }
+  .quick { bottom: 15%; }
+}

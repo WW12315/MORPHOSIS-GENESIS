@@ -1,0 +1,277 @@
+:global(#symbiosis) {
+  position: absolute;
+  left: calc(var(--wide) + 2.05vw);
+  top: 47.7%;
+  transform: translateY(-50%);
+  width: clamp(264px, 24vw, 455px);
+  max-height: 71vh;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 6px 6px 8px;
+  margin-left: -6px;
+  scrollbar-color: var(--wire) transparent;
+  font-size: clamp(13px, 0.95vw, 17px);
+}
+:global(#symbiosis) :global(.bond-head) {
+  justify-content: space-between;
+}
+:global(#symbiosis) :global(.bond-head) :global(.icon) {
+  margin-right: -4px;
+}
+.tabs {
+  display: flex;
+  gap: 2.2em;
+  border-bottom: 1px solid var(--wire);
+  margin-top: 1.1em;
+}
+.tabs button {
+  height: 3em;
+  letter-spacing: 0.11em;
+  position: relative;
+  color: var(--weak);
+}
+.tabs button[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 650;
+}
+.tabs button[aria-pressed='true']::after {
+  content: '';
+  height: 2px;
+  background: currentColor;
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+}
+:global(#bondTitle) {
+  font-size: clamp(25px, 2.15vw, 38px);
+  letter-spacing: 0.025em;
+  line-height: 1.22;
+  margin: 0.94em 0 0.38em;
+  font-weight: 620;
+}
+:global(#bondText),
+:global(#bondStatus) {
+  margin: 0;
+  line-height: 1.78;
+  color: var(--weak);
+  letter-spacing: 0.027em;
+}
+:global(#bondText) {
+  min-height: 3.56em;
+}
+:global(#bondStatus) {
+  font-size: 0.88em;
+  margin-top: 1.1em;
+}
+:global(#bondStatus):empty {
+  display: none;
+}
+:global(#bondBody) {
+  margin-top: 1.5em;
+}
+:global(#symbiosis) button {
+  transition:
+    color 0.24s,
+    background 0.2s,
+    opacity 0.2s;
+}
+:global(#symbiosis) button:hover:not(.primary, :global(#pad), .chosen) {
+  color: var(--hot);
+}
+:global(#pad) {
+  width: 100%;
+  padding: 0.55em 1.2em 0.94em;
+  display: block;
+  border: 1px solid var(--wire);
+  border-radius: 6px;
+  cursor: pointer;
+}
+:global(#pad):hover,
+:global(#pad):active {
+  background: var(--hint);
+}
+:global(#pad):active {
+  border-color: var(--hot);
+}
+.padText,
+.waveform,
+.actions,
+.memoryActions,
+.wordRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.waveform {
+  height: 54px;
+  margin-bottom: 0.42em;
+}
+.waveform i {
+  height: 48px;
+  width: 2px;
+  background: var(--ink);
+  opacity: 0.7;
+  transform: scaleY(0.08);
+  border-radius: 2px;
+}
+.waveform .lit {
+  background: var(--hot);
+  opacity: 1;
+}
+.padText b {
+  font-weight: 550;
+  letter-spacing: 0.08em;
+}
+:global(#beatCount) {
+  font: 11px var(--mono);
+  letter-spacing: 0.12em;
+  color: var(--weak);
+}
+.actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.55em 1.18em;
+  margin-top: 1.35em;
+}
+.actions button {
+  min-height: 2.4em;
+}
+.actions .primary {
+  border-radius: 30px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 540;
+  min-height: 3.25em;
+  letter-spacing: 0.08em;
+  gap: 1em;
+  padding: 0 1.4em;
+}
+:global(#symbiosis) .primary svg {
+  width: 1.32em;
+}
+.actions .primary:hover {
+  opacity: 0.78;
+}
+.actions .chosen {
+  color: var(--hot);
+  font-weight: 600;
+}
+:global(#symbiosis) .glyph {
+  width: 2.9em;
+  height: 2.9em;
+  stroke-width: 1.95;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:global(#symbiosis) .preview {
+  width: 100%;
+  border: 1px solid var(--wire);
+  border-radius: 6px;
+  gap: 1.2em;
+  min-height: 6.8em;
+}
+:global(#symbiosis) .preview svg {
+  width: 5em;
+  height: 5em;
+  stroke-width: 1.2;
+}
+:global(#symbiosis) .preview:hover .glyph {
+  color: var(--hot);
+}
+:global(#words) {
+  max-height: 24vh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.wordRow {
+  min-height: 4.8em;
+  border-top: 1px solid var(--wire);
+  gap: 1em;
+}
+.wordRow button {
+  font-size: 0.95em;
+  min-height: 3em;
+}
+.wordRow .wordPlay {
+  gap: 0.9em;
+  flex: 1;
+  text-align: left;
+  justify-content: flex-start;
+}
+.wordRow small {
+  display: block;
+  color: var(--weak);
+  margin-top: 3px;
+}
+.compose {
+  margin-top: 0.8em;
+  min-height: 2.4em;
+}
+.memoryActions {
+  border-top: 1px solid var(--wire);
+  padding-top: 1.1em;
+  margin-top: 1em;
+  gap: 0.55em;
+}
+:global(#symbiosis) .lens {
+  stroke: none;
+  width: 2.94em;
+  height: 2.94em;
+  margin-right: 0.45em;
+}
+:global(#symbiosis) .exportButton:hover svg {
+  transform: scale(1.12);
+}
+:global(#symbiosis) .lens {
+  transition: transform 0.45s var(--slide);
+}
+:global(#symbiosis) .danger {
+  color: var(--hot);
+}
+@media (max-width: 1120px) {
+  :global(#symbiosis) {
+    left: 4.7vw;
+    width: 27vw;
+    min-width: 240px;
+  }
+  :global(.top) {
+    gap: 14px;
+  }
+}
+@media (max-height: 750px) {
+  :global(#symbiosis) {
+    max-height: 72vh;
+  }
+  .tabs {
+    margin-top: 0.35em;
+  }
+  :global(#bondTitle) {
+    margin-top: 0.65em;
+  }
+  :global(#bondBody) {
+    margin-top: 0.85em;
+  }
+  .actions {
+    margin-top: 0.85em;
+  }
+  :global(#words) {
+    max-height: 20vh;
+  }
+}
+@media (max-width: 870px) {
+  :global(#listen) span,
+  :global(#soundLabel) {
+    display: none;
+  }
+  :global(#symbiosis) {
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    padding: 12px;
+  }
+  :global(#brand) {
+    max-width: 34px;
+  }
+  :global(.top) {
+    gap: 10px;
+  }
+}

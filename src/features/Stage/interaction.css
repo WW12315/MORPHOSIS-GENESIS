@@ -1,0 +1,85 @@
+#bond,
+#listen {
+  height: 38px;
+  gap: 9px;
+  font-size: clamp(12px, 0.89vw, 16px);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+#bond {
+  position: relative;
+  font-weight: 650;
+}
+#bond::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  transform: scaleX(0);
+  transition: transform 0.25s;
+  background: currentColor;
+}
+#bond:hover::after,
+#bond[aria-expanded='true']::after {
+  transform: scaleX(1);
+}
+#listen svg {
+  width: 19px;
+  height: 19px;
+}
+#bond svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.2;
+}
+#bond:hover svg {
+  transform: rotate(30deg);
+}
+#bond svg {
+  transition: transform 0.4s var(--slide);
+}
+#listen[aria-pressed='true']::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+#world.teaching {
+  cursor: crosshair;
+}
+#lab {
+  gap: 8px;
+  height: 38px;
+  font-size: clamp(12px, 0.89vw, 16px);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+#lab[aria-expanded='true'] svg,
+#lab.on-air,
+#speech[aria-pressed='true'] {
+  color: var(--hot);
+}
+#lab svg {
+  transition: transform 0.4s var(--slide);
+}
+#lab:hover svg {
+  transform: rotateY(180deg);
+}
+.laboratory #identity,
+.laboratory #symbiosis,
+.laboratory #inspect,
+.laboratory .tools {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+#world[data-tool='hand'] {
+  cursor: grab;
+}
+#world[data-tool='hand']:active {
+  cursor: grabbing;
+}
+#world[data-tool]:not([data-tool='orbit'], [data-tool='hand']) {
+  cursor: crosshair;
+}

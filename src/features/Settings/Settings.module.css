@@ -1,0 +1,164 @@
+.config,
+.keys > div,
+.options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.select svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.modal {
+  background: #f7f7f4;
+  color: #161718;
+  border: 0;
+  border-radius: 23px;
+  box-shadow: 0 15px 70px #0002;
+  width: min(426px, 90vw);
+  max-height: 94vh;
+  padding: 28px 32px 32px;
+  font-size: 14px;
+}
+.modal[open] {
+  animation: pop 0.26s var(--slide);
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.modal::backdrop {
+  background: #191c1d3b;
+  backdrop-filter: blur(12px);
+}
+.modal :global(.icon) {
+  width: 32px;
+  height: 32px;
+}
+.modal h2 {
+  font-size: 24px;
+  letter-spacing: 0.1em;
+  margin: 20px 0 10px;
+}
+.modal p {
+  font-size: 13px;
+  color: #60625e;
+  line-height: 1.85;
+  margin: 12px 0 24px;
+  letter-spacing: 0.03em;
+}
+.config {
+  height: 51px;
+  border-top: 1px solid #0002;
+  font-weight: 500;
+}
+.keys {
+  padding: 17px 0;
+  border-block: 1px solid #0002;
+  font-size: 13px;
+}
+.keys div {
+  min-height: 34px;
+}
+.keys span:last-child {
+  color: #62625e;
+  font-size: 12px;
+}
+.keys kbd {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 4px;
+  min-width: 23px;
+  text-align: center;
+  background: #e7e7e3;
+  font: 400 12px var(--mono);
+}
+.options {
+  margin-top: 25px;
+  gap: 9px;
+}
+.options button {
+  width: 50%;
+  font-size: 13px;
+  padding: 13px;
+  border-radius: 99px;
+  background: #e7e7e3;
+}
+.options button:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.select {
+  position: relative;
+}
+.select select {
+  appearance: none;
+  text-align: center;
+  padding: 5px 23px;
+  font-weight: 400;
+  font-size: 13px;
+}
+.select svg {
+  position: absolute;
+  right: 0;
+  top: 5px;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+:global(#less) {
+  appearance: none;
+  background: #cccfc9;
+  border-radius: 20px;
+  width: 36px;
+  height: 21px;
+  position: relative;
+}
+:global(#less):checked {
+  background: #191a19;
+}
+:global(#less)::before {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  background: white;
+  border-radius: 50%;
+  content: '';
+  transition: transform 0.2s;
+}
+:global(#less):checked::before {
+  transform: translateX(15px);
+}
+:global(#snapshot) {
+  width: min(780px, 84vw);
+}
+:global(#snapshot) h2 {
+  margin: 0;
+  font-size: 19px;
+}
+:global(#snapshot) img {
+  display: block;
+  max-height: 59vh;
+  width: 100%;
+  object-fit: contain;
+  margin-block: 23px;
+  border-radius: 6px;
+}
+:global(#snapshot) :global(.action) {
+  min-height: 44px;
+  font-size: 13px;
+  padding: 0 20px;
+  gap: 16px;
+}
