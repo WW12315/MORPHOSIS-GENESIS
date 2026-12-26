@@ -1,4 +1,5 @@
 import { createStore } from 'zustand/vanilla'
+import type { SpeechPhase } from '../embodiment/speech'
 import type { Archive, Motion } from './learning'
 import { label, titles } from './learning'
 
@@ -7,6 +8,8 @@ export type BondAction =
   | Tab
   | Motion['kind']
   | 'mic'
+  | 'micVoice'
+  | 'micOff'
   | 'close'
   | 'show'
   | 'tap'
@@ -64,6 +67,9 @@ export type PanelState = {
   open: boolean
   listening: boolean
   pending: boolean
+  micStatus: 'quiet' | 'input' | 'heard' | 'recognized'
+  speechSupported: boolean
+  speechPhase: SpeechPhase
   tab: Tab
   title: string
   description: string
@@ -79,6 +85,9 @@ export class Panel {
     open: false,
     listening: false,
     pending: false,
+    micStatus: 'quiet',
+    speechSupported: false,
+    speechPhase: 'off',
     tab: 'teach',
     title: '',
     description: '',

@@ -38,15 +38,131 @@
 #bond svg {
   transition: transform 0.4s var(--slide);
 }
+.perception {
+  position: relative;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+}
+#listen {
+  position: relative;
+}
+#listenLabel {
+  width: 4.3em;
+}
 #listen[aria-pressed='true']::before {
   content: '';
-  width: 6px;
-  height: 6px;
+  position: absolute;
+  top: 7px;
+  left: 15px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: currentColor;
+  outline: 1px solid var(--paper);
+}
+#listen[data-input='true']::before {
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 19%, transparent);
+}
+.perception-toggle {
+  width: 24px;
+  height: 38px;
+}
+.perception-toggle svg:not(#brand) {
+  width: 14px;
+  height: 14px;
+}
+.perception-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+#perceptionModes {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(300px, 100vw - 2 * var(--wide));
+  max-height: calc(100dvh - 108px);
+  overflow: auto;
+  pointer-events: auto;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--wire);
+  background: var(--paper);
+  box-shadow: 0 12px 38px #191a1a16;
+}
+#perceptionModes button {
+  position: relative;
+  width: 100%;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 14px;
+  border-radius: 10px;
+  text-align: left;
+  white-space: normal;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+  outline-offset: -2px;
+}
+#perceptionModes button:enabled:is(:hover, :focus-visible) {
+  background: var(--hint);
+}
+#perceptionModes button:disabled {
+  cursor: not-allowed;
+  color: var(--weak);
+}
+#perceptionModes button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--hot);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+#perceptionModes svg {
+  stroke-linecap: round;
+}
+#perceptionModes small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.65;
+  color: var(--weak);
+}
+@media (max-width: 870px) {
+  #listen #listenLabel {
+    display: block;
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+  }
+  #perceptionModes {
+    top: calc(100% + 22px);
+  }
+  #listen[data-tip]::after {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .perception {
+    position: static;
+  }
+  #perceptionModes {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
 }
 #world.teaching {
-  cursor: crosshair;
+  cursor: default;
 }
 #lab {
   gap: 8px;
@@ -73,12 +189,6 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-}
-#world[data-tool='hand'] {
-  cursor: grab;
-}
-#world[data-tool='hand']:active {
-  cursor: grabbing;
 }
 #world[data-tool]:not([data-tool='orbit'], [data-tool='hand']) {
   cursor: crosshair;

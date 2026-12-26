@@ -12,6 +12,8 @@ import {
   type Organ,
   limit,
   dist,
+  follow,
+  lerp,
   unit,
   zero,
 } from './types'
@@ -62,6 +64,7 @@ export type Hooks = {
   stopOrbit: () => void
 }
 export type LiveEcho = EchoSource & { pos: number; duration: number; loop: number }
+type AutoPose = Pick<Frame, 'yaw' | 'pitch' | 'roll' | 'open' | 'zoom'>
 export class MorphosisRuntime {
   rig: Rig
   profile: ExperienceRecord
@@ -152,6 +155,10 @@ export class MorphosisRuntime {
   private assistAt = -10
   private nativeUntil = -10
   private influenced = 0
+  private gaze = zero()
+  private autoPose?: AutoPose
+  private resumeFrom?: AutoPose
+  private resumeProgress = 1
   get learning() {
     return !this.hidden && !this.blocksInput && this.clock >= this.highWater - 0.00001
   }
@@ -244,6 +251,7 @@ export class MorphosisRuntime {
       this.persist()
     }
     this.agency.cancel(this.planner.task?.ball)
+    this.clearAutoPose()
     this.episode.reset()
     this.autoTask = false
     this.resumeAim = undefined
@@ -402,10 +410,14 @@ export class MorphosisRuntime {
     const predict = frame.attention,
       p = predict ?? this.cursor
     const nearby = this.clock - this.lastMove < 1.55 || this.clock < this.influenced
-    if (!f.reduced && (nearby || predict) && !this.manual && !this.gesture && !this.mimicry.active) {
-      const strength = predict?.x !== undefined ? 0.19 : this.clock < this.influenced ? 0.16 : 0.064
-      f.yaw += limit(p.x, -2, 2) * strength
-      f.pitch += limit(p.y, -2, 2) * strength
+    if (!f.reduced && !this.manual && !this.gesture && !this.mimicry.active) {
+      const strength = predict ? 0.19 : this.clock < this.influenced ? 0.16 : nearby ? 0.064 : 0
+      this.gaze.x = follow(this.gaze.x, limit(p.x, -2, 2) * strength, 12, dt)
+      this.gaze.y = follow(this.gaze.y, limit(p.y, -2, 2) * strength, 12, dt)
+      f.yaw += this.gaze.x
+      f.pitch += this.gaze.y
+    } else {
+      this.gaze.x = this.gaze.y = 0
     }
     const origin = this.touch.held ? b.joints[this.touch.held - 1]?.t : undefined
     const native = this.nativeUntil - this.clock
@@ -457,7 +469,40 @@ export class MorphosisRuntime {
     }
     this.lastBody = { x: b.pan, y: b.height }
   }
-  private autonomy(dt: number, f: Frame, availableNow: boolean) {
+  // Cache only the autonomous contribution, never the user's camera or local touch response.
+  private applyAutoPose(f: Frame, pose: AutoPose) {
+    f.yaw += pose.yaw
+    f.pitch += pose.pitch
+    f.roll += pose.roll
+    f.open += pose.open
+    f.zoom *= pose.zoom
+  }
+  private holdAutoPose(f: Frame) {
+    if (!this.autoPose) return
+    this.resumeFrom = this.autoPose
+    this.resumeProgress = 0
+    this.applyAutoPose(f, this.autoPose)
+  }
+  private clearAutoPose() {
+    this.autoPose = this.resumeFrom = undefined
+    this.resumeProgress = 1
+  }
+  private blendAutoPose(f: Frame, dt: number, next: AutoPose) {
+    const from = this.resumeFrom
+    if (from) {
+      this.resumeProgress = limit(this.resumeProgress + dt / 0.3)
+      const t = unit(this.resumeProgress)
+      next.yaw = lerp(from.yaw, next.yaw, t)
+      next.pitch = lerp(from.pitch, next.pitch, t)
+      next.roll = lerp(from.roll, next.roll, t)
+      next.open = lerp(from.open, next.open, t)
+      next.zoom = lerp(from.zoom, next.zoom, t)
+      if (this.resumeProgress >= 1) this.resumeFrom = undefined
+    }
+    this.autoPose = next
+    this.applyAutoPose(f, next)
+  }
+  private autonomy(dt: number, f: Frame, availableNow: boolean, viewHeld: boolean) {
     const w = this.world,
       s = w.state,
       b = this.rig,
@@ -501,6 +546,8 @@ export class MorphosisRuntime {
       canCreate: false,
     })
     if (!i) {
+      if (viewHeld && this.agency.intent && !f.reduced) this.holdAutoPose(f)
+      else this.clearAutoPose()
       if (this.autoTask && !this.agency.intent) {
         this.planner.stop(w)
         this.autoTask = false
@@ -533,11 +580,13 @@ export class MorphosisRuntime {
     const resting = skills.includes('等待'),
       bend = skills.includes('偏转') ? 0.52 : skills.includes('协调') ? 0.38 : 0.16
     b.bend = u * bend * Math.sin(i.age * (1.03 + m.character.balance))
-    f.yaw += u * (resting ? 0.05 : limit(target.x * 0.24, -0.46, 0.46))
-    f.pitch += u * limit(target.y * 0.14, -0.31, 0.31)
-    f.roll += u * q * (skills.includes('转向') ? 0.47 : 0.16) * Math.cos(i.age * 0.65)
-    f.open += u * (skills.includes('舒展') ? 0.46 : 0.12)
-    f.zoom *= 1 - u * 0.08
+    this.blendAutoPose(f, dt, {
+      yaw: u * (resting ? 0.05 : limit(target.x * 0.24, -0.46, 0.46)),
+      pitch: u * limit(target.y * 0.14, -0.31, 0.31),
+      roll: u * q * (skills.includes('转向') ? 0.47 : 0.16) * Math.cos(i.age * 0.65),
+      open: u * (skills.includes('舒展') ? 0.46 : 0.12),
+      zoom: 1 - u * 0.08,
+    })
     for (const j of b.joints) {
       const phase = i.age * (1.3 + life.energy) - j.t * 6.8
       const fold = skills.includes('折叠') ? -0.19 : skills.includes('舒展') ? 0.37 : 0.17
@@ -648,13 +697,17 @@ export class MorphosisRuntime {
       (t) => {
         if (hooks.available() && !this.bond.panel.open) this.guide.say(t)
       },
-      (on, msg) => {
+      (on, msg, phase) => {
+        this.bond.syncVoice(phase)
         this.ui.voice(on)
         this.ui.message(msg)
-        if (!on && !this.ui.open) hooks.tip(msg)
+        if (!this.ui.open && phase !== 'connecting') hooks.tip(msg.slice(0, 52))
       },
       () => this.guide.takeNames,
     )
+    this.bond.panel.store.setState({
+      speechSupported: window.isSecureContext && typeof this.speech.provider === 'function',
+    })
     this.bridge = new WindowBridge(
       (t) => this.guide.say(t),
       (s) => this.note(s),
@@ -836,6 +889,11 @@ export class MorphosisRuntime {
     this.dialogue = new Dialogue()
     this.ui.store.setState({ thought: undefined })
   }
+  resetView() {
+    this.observation.reset()
+    this.gaze = zero()
+    this.clearAutoPose()
+  }
   reset(clear = true) {
     this.guide.cancel()
     this.release()
@@ -846,7 +904,7 @@ export class MorphosisRuntime {
     this.interruptEvent()
     this.bond.stopPlayback()
     this.composer.stop()
-    this.observation.reset()
+    this.resetView()
     this.cancelGoal()
     this.rig.shape('原生')
     this.rig.direction = 1
@@ -1440,6 +1498,8 @@ export class MorphosisRuntime {
       this.edits.clear()
       this.episode.reset()
       this.agency.finish()
+      this.clearAutoPose()
+      this.gaze = zero()
       this.imprint.clear()
       if (this.view.kind !== 'wave' || !this.history.frozen || seeking) this.dialogue = new Dialogue()
       this.morphology = new Morphology()
@@ -1485,7 +1545,7 @@ export class MorphosisRuntime {
       this.composer.stop()
     }
   }
-  update(dt: number, f: Frame, phase: number, calm: number, availableNow: boolean) {
+  update(dt: number, f: Frame, phase: number, calm: number, availableNow: boolean, viewHeld = this.touch.id >= 0) {
     if (this.hidden) {
       f.runtime = undefined
       return
@@ -1553,7 +1613,7 @@ export class MorphosisRuntime {
       }
       if (!this.stopped) {
         this.animateField(h, f)
-        this.autonomy(h, f, availableNow && !act && !echo && !this.mimicry.active)
+        this.autonomy(h, f, availableNow && !act && !echo && !this.mimicry.active, viewHeld)
         this.rules(h, f, calm)
         this.planner.tick(h, this.world, b, c, p.growth)
         this.projection.tick(s, b, h)

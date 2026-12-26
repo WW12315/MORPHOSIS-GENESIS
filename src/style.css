@@ -134,11 +134,8 @@ a svg,
   display: block;
 }
 #world {
-  cursor: grab;
+  cursor: default;
   touch-action: none;
-}
-#world:active {
-  cursor: grabbing;
 }
 #experience {
   transition: color 0.42s;

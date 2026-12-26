@@ -7,7 +7,7 @@ import { Hearing } from './hearing'
 import { MemoryBank, emptyArchive, forget, validate } from './memory'
 import { label, pathAt, recognize, resample, rhythmDistance, sequence, taps, teach, titles } from './learning'
 import type { Archive, Cue, Motion, Pair, Point, Word } from './learning'
-import { type Panel, type BondAction, actions, button } from './panel'
+import { type Panel, type PanelState, type BondAction, actions, button } from './panel'
 
 const seconds = () => performance.now() / 1000
 const choose = (kind?: string) =>
@@ -31,6 +31,7 @@ type Hooks = {
   acoustic: (level: number, pitch: number) => void
   assigned: (id: number) => boolean
   transcribing: () => boolean
+  setSpeech: (active: boolean) => void
   blocked: () => boolean
   learning: () => boolean
   signal: (cue: Cue) => void
@@ -50,7 +51,11 @@ export class Symbiosis {
     this.tip('浏览器未提供存储，仅在本次会话记忆。')
   })
   private hearing: Hearing
+  private voiceRequested = false
+  private speechUntil = 0
   private level = 0
+  private micFeedback: PanelState['micStatus'] = 'quiet'
+  private micUntil = 0
   private spectrum = new Float32Array(8)
   private pulse = 0
   private beats: number[] = []
@@ -96,12 +101,13 @@ export class Symbiosis {
       ({ level, bands, pitch }, cue) => {
         if (!this.ready || !this.hooks.available()) return
         this.level = clamp(Math.sqrt(level * 4))
+        this.updateMicFeedback(level, cue)
         for (let i = 0; i < 8; i++)
           this.spectrum[i] = clamp(
             (bands[i] - 0.12) * 1.22 + 0.14 * this.level * (1 + Math.cos(i - pitch / 140)),
           )
         this.hooks.acoustic(this.level, pitch)
-        if (!cue || this.hooks.transcribing() || !this.hooks.learning()) return
+        if (!cue || this.voiceRequested || this.hooks.transcribing() || !this.hooks.learning()) return
         if (this.game) {
           if (this.game.answer && seconds() - cue.duration - 0.67 >= this.game.start - 0.15)
             this.score(cue.beats)
@@ -120,17 +126,30 @@ export class Symbiosis {
         this.respond(cue)
       },
       (error) => {
-        const on = this.hearing.active
-        this.panel.store.setState({ listening: on, pending: this.hearing.starting })
+        const { active: on, starting: pending } = this.hearing
+        this.micFeedback = 'quiet'
+        this.micUntil = this.speechUntil = 0
+        this.panel.store.setState({
+          listening: on,
+          pending,
+          micStatus: 'quiet',
+          speechPhase: on && this.voiceRequested ? 'connecting' : 'off',
+        })
         if (!on) {
           this.hooks.acoustic(0, 0)
           this.level = 0
           this.spectrum.fill(0)
+          // Revoking the track, cancelling a request and switching modes all end this session.
+          if (!pending && this.voiceRequested) {
+            this.voiceRequested = false
+            if (this.hooks.transcribing()) this.hooks.setSpeech(false)
+          }
         }
         if (error) {
           this.tip(error)
           if (this.panel.open) this.panel.status(error)
-        } else if (on) this.tip('正在聆听 · 声音只在此设备上分析')
+        } else if (on && this.voiceRequested) this.hooks.setSpeech(true)
+        else if (on) this.tip('正在聆听 · 声音只在此设备上分析')
       },
     )
     window.addEventListener(
@@ -247,7 +266,7 @@ export class Symbiosis {
   }
   interrupt(close = true, preserveListening = false) {
     this.cancel()
-    if (!preserveListening) this.hearing.stop()
+    if (!preserveListening || this.voiceRequested) this.hearing.stop()
     if (this.panel.open) {
       if (close) this.panel.show(false)
       else this.teaching()
@@ -255,6 +274,7 @@ export class Symbiosis {
   }
   private show() {
     if (!this.hooks.available()) return false
+    if (this.voiceRequested) this.hearing.stop()
     this.hooks.prepare()
     this.panel.show(true)
     if (!this.ready) {
@@ -285,9 +305,33 @@ export class Symbiosis {
       '可以按空格、敲击上方区域，或用麦克风打拍子。',
     )
   }
+  syncVoice(phase: PanelState['speechPhase']) {
+    // The legacy workbench also owns a recognizer entry point, not the home mic.
+    if (!this.voiceRequested) return
+    if (phase === 'off') return this.hearing.stop()
+    const hold = phase === 'transcribed' ? 1.5 : phase === 'recognizing' ? 3 : 0
+    this.speechUntil = hold ? seconds() + hold : 0
+    if (this.panel.store.getState().speechPhase !== phase) this.panel.store.setState({ speechPhase: phase })
+  }
   private command(action: BondAction, id: number) {
-    if (action === 'mic') {
-      if (this.hooks.available()) void this.hearing.toggle()
+    if (action === 'micOff') {
+      const pending = this.hearing.starting
+      this.hearing.stop()
+      this.tip(pending ? '已取消本次聆听' : '麦克风已关闭')
+      return
+    }
+    if (action === 'mic' || action === 'micVoice') {
+      if (!this.hooks.available()) return
+      const voice = action === 'micVoice'
+      if (voice && (this.panel.open || !this.panel.store.getState().speechSupported)) return
+      if (this.hearing.active || this.hearing.starting) {
+        const sameMode = this.voiceRequested === voice
+        this.hearing.stop()
+        if (sameMode) return
+      }
+      this.voiceRequested = voice
+      if (voice) this.tip('语音交互 · 浏览器可能使用在线识别')
+      void this.hearing.toggle()
       return
     }
     if (action === 'show') {
@@ -592,8 +636,20 @@ export class Symbiosis {
     this.panel.pulse(i)
     this.audio.chime(leader ? 622 : 440, leader ? 510 : 310, 0.22, 0.1, leader ? 0.25 : -0.25)
   }
+  private updateMicFeedback(level: number, cue?: Cue) {
+    const now = seconds()
+    if (cue) {
+      this.micFeedback = 'heard'
+      this.micUntil = now + 1.5
+    } else if (level >= 0.004 && (this.micFeedback === 'input' || now >= this.micUntil)) {
+      // Keep the indicator steady across the gap before the analyser ends a phrase.
+      this.micFeedback = 'input'
+      this.micUntil = now + 0.8
+    }
+  }
   private respond(cue: Cue) {
     const { word, ambiguous } = recognize(cue, this.data.words)
+    if (word && cue.kind === 'sound') this.micFeedback = 'recognized'
     this.life.perceive(cue.strength, !!word)
     if (this.rehearsed && !ambiguous) {
       const action = this.rehearsed
@@ -784,6 +840,11 @@ export class Symbiosis {
     this.lastState = state
     this.toy = undefined
     const now = seconds()
+    if (this.hearing.active) {
+      if (this.speechUntil && now >= this.speechUntil) this.syncVoice('ready')
+      const micStatus = now < this.micUntil ? this.micFeedback : 'quiet'
+      if (this.panel.store.getState().micStatus !== micStatus) this.panel.store.setState({ micStatus })
+    }
     this.life.update(dt, state, nearby, this.memory.tension, this.level)
     if (this.game) {
       const g = this.game

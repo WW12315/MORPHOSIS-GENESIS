@@ -40,6 +40,8 @@ export function mountEngine(host: Mount, effects: StageEffects) {
     lastHover = -10,
     aimX = -1000,
     aimY = -1000,
+    hoverYaw = 0,
+    hoverPitch = 0,
     contactX = 0,
     contactY = 0,
     lastTime = performance.now(),
@@ -132,6 +134,22 @@ export function mountEngine(host: Mount, effects: StageEffects) {
     }
     audio.strike((x / innerWidth) * 2 - 1)
   }
+  let mouse: { x: number; y: number; buttons: number } | undefined
+  let nextCursorCheck = 0
+  function updateCursor(now: number) {
+    if (!mouse) return
+    let cursor = 'default'
+    if (drag.id >= 0 || runtime.touch.id >= 0) {
+      cursor = 'grabbing'
+    } else if (!mouse.buttons && studio instanceof Studio && !canvas.classList.contains('teaching')) {
+      // A stationary pointer can still enter or leave the moving silhouette.
+      if (now < nextCursorCheck) return
+      nextCursorCheck = now + 100
+      if (studio.pickPart(mouse.x, mouse.y)) cursor = 'grab'
+    }
+    if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor
+  }
+
   let pointerScope: AbortController | undefined
   lifetime.addEventListener('abort', () => pointerScope?.abort(), { once: true })
   function wirePointer() {
@@ -146,6 +164,23 @@ export function mountEngine(host: Mount, effects: StageEffects) {
     ) {
       target.addEventListener(type, fn, { ...options, signal: pointerSignal })
     }
+    // Track before drawing or view controls consume the event, without changing the gaze target.
+    const trackCursor = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      mouse = { x: e.clientX, y: e.clientY, buttons: e.buttons }
+      nextCursorCheck = 0
+    }
+    const clearCursor = () => {
+      mouse = undefined
+      target.style.removeProperty('cursor')
+    }
+    for (const type of ['pointerenter', 'pointermove', 'pointerdown', 'pointerup'] as const)
+      listen(type, trackCursor)
+    listen('pointerleave', clearCursor)
+    listen('pointercancel', clearCursor)
+    window.addEventListener('blur', clearCursor, { signal: pointerSignal })
+    pointerSignal.addEventListener('abort', clearCursor, { once: true })
+
     listen('contextmenu', (e) => e.preventDefault())
     listen('pointerdown', (e) => {
       if (drag.id !== -1 || e.button > 2 || !playing()) return
@@ -260,7 +295,8 @@ export function mountEngine(host: Mount, effects: StageEffects) {
     runtime?.ui.store.setState({ quick: false, dock: false })
     runtime?.clearConversation()
     runtime?.suspend()
-    runtime?.observation.reset()
+    runtime?.resetView()
+    hoverYaw = hoverPitch = 0
     if (runtime?.ui.open) runtime.show(false)
     bond.interrupt()
     cancelEcho()
@@ -413,7 +449,8 @@ export function mountEngine(host: Mount, effects: StageEffects) {
     time += dt
     f.dt = dt
     const calm = time - stillSince
-    const hovering = inside && drag.id < 0 && runtime.touch.id < 0 && near(aimX, aimY)
+    const viewHeld = drag.id >= 0 || runtime.touch.id >= 0
+    const hovering = inside && !viewHeld && near(aimX, aimY)
     const available = !fallback && !f.reduced && !auto && drag.id < 0
     bond.update(
       runtime.blocksInput ? 0 : dt,
@@ -467,10 +504,12 @@ export function mountEngine(host: Mount, effects: StageEffects) {
     f.x = f.beat < 0.33 && drag.id < 0 ? contactX : inside ? aimX : -1400
     f.y = f.beat < 0.33 && drag.id < 0 ? contactY : inside ? aimY : -1400
     f.reach = 0
-    const mx = f.reduced || !hovering ? 0 : clamp((aimX - studio.cx) / innerWidth, -0.45, 0.45)
-    const my = f.reduced || !hovering ? 0 : clamp((aimY - studio.cy) / innerHeight, -0.45, 0.45)
-    f.yaw = yaw.update(dt, drag.id < 0 ? 8 : 21) + f.wake * mx * 0.525 + pose.yaw
-    f.pitch = pitch.update(dt, drag.id < 0 ? 8 : 21) + f.wake * my * 0.58 + pose.pitch
+    const mx = hovering ? clamp((aimX - studio.cx) / innerWidth, -0.45, 0.45) : 0
+    const my = hovering ? clamp((aimY - studio.cy) / innerHeight, -0.45, 0.45) : 0
+    hoverYaw = f.reduced ? 0 : attenuate(hoverYaw, f.wake * mx * 0.525, 12, dt)
+    hoverPitch = f.reduced ? 0 : attenuate(hoverPitch, f.wake * my * 0.58, 12, dt)
+    f.yaw = yaw.update(dt, drag.id < 0 ? 8 : 21) + hoverYaw + pose.yaw
+    f.pitch = pitch.update(dt, drag.id < 0 ? 8 : 21) + hoverPitch + pose.pitch
     f.zoom = zoom.update(dt, 14)
     side.goal = clean ? 1 : 0
     // Same center and scale for the real-time body, the still and all input coordinates.
@@ -486,7 +525,7 @@ export function mountEngine(host: Mount, effects: StageEffects) {
       f.panY += innerHeight * 0.023
     }
     bond.direct(f, studio, pose, available, calm)
-    runtime.update(dt, f, phase, calm, available)
+    runtime.update(dt, f, phase, calm, available, viewHeld)
     if (boot.pulse && enabled && !f.reduced) {
       f.open += boot.pulse * 0.09
       f.flare = Math.max(f.flare, boot.pulse * 0.42)
@@ -526,6 +565,7 @@ export function mountEngine(host: Mount, effects: StageEffects) {
         console.warn('3D unavailable:', error)
         switchToStudy()
       }
+      updateCursor(now)
       if (!stage.getState().ready && (studio instanceof Studio || studio.hasFrame)) {
         stage.setState({ ready: true })
         if (!fallback && !f.reduced)
@@ -559,6 +599,10 @@ export function mountEngine(host: Mount, effects: StageEffects) {
       acoustic: (level, pitch) => runtime?.acoustic(level, pitch),
       assigned: (id) => runtime.assigned(id),
       transcribing: () => !!runtime?.speech.active,
+      setSpeech: (active) => {
+        if (active) runtime.speech.start()
+        else runtime.speech.stop()
+      },
       blocked: () => runtime?.blocksInput ?? false,
       learning: () => runtime?.learning ?? false,
       signal: (cue) => runtime.dialogue.sound(cue, runtime),

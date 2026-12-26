@@ -35,6 +35,7 @@
   height: 36px;
   font: 500 clamp(15px, 1.11vw, 20px) var(--normal);
   color: #202423;
+  cursor: text;
   user-select: text;
 }
 .quick button {

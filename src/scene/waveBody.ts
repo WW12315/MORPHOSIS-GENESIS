@@ -41,6 +41,7 @@ export class WaveSurface {
   get time() { return this.clock }
   private focus = 0
   private warm = 0
+  private hearing = 0
   private extension = 0
   phase = 0.014
   breath = 0
@@ -132,6 +133,8 @@ export class WaveSurface {
     let hitX=0, hitY=0, hitZ=0
     // Smooth input across sections: one observation can never tear a ring apart.
     this.warm = mixRate(this.warm, limit(frame.impulse || 0), 6, h)
+    const volume = limit(((r?.warmth ?? 0) - .1) * 2.4)
+    this.hearing = mixRate(this.hearing, volume, volume > this.hearing ? 14 : 5, h)
     for (let i=0;i<=U;i++) {
       const u=.5+.5*this.tissue[i*V*4]
       const a = u*(spineCount-1), lo = Math.floor(a), hi = Math.ceil(a)
@@ -168,7 +171,7 @@ export class WaveSurface {
         X+=n.x*press+tight*dx; Y+=n.y*press+tight*dy+.032*trough; Z+=n.z*press+tight*dz
         light+=wake*(.91*exp(-ds*33)+.72*exp(-w*w*61)+.15*q)
       }
-      this.glow[k]=light+this.warm*.13
+      this.glow[k]=light+this.warm*.13+this.hearing*.30*limit(1-x*x)
       out[k*3]=X;out[k*3+1]=Y;out[k*3+2]=Z
     }
     this.updateNormals()

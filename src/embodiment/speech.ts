@@ -27,6 +27,7 @@ type VoiceBrowser = Window & {
   SpeechRecognition?: new () => Recognizer
   webkitSpeechRecognition?: new () => Recognizer
 }
+export type SpeechPhase = 'off' | 'connecting' | 'ready' | 'recognizing' | 'transcribed'
 export class Speech {
   private recognition?: Recognizer
   private epoch = 0
@@ -36,15 +37,15 @@ export class Speech {
   private attempts = 0
   active = false
   private command: (t: string) => void
-  private report: (active: boolean, status: string) => void
+  private report: (phase: SpeechPhase, status: string) => void
   private learned: () => readonly string[]
   constructor(
     command: (t: string) => void,
-    report: (active: boolean, status: string) => void,
+    report: (active: boolean, status: string, phase: SpeechPhase) => void,
     learned: () => readonly string[] = () => [],
   ) {
     this.command = command
-    this.report = report
+    this.report = (phase, status) => report(phase !== 'off', status, phase)
     this.learned = learned
   }
   private clearFragment() {
@@ -59,7 +60,7 @@ export class Speech {
     // Hold a known incomplete modifier only. Never buffer an arbitrary sentence or a stop.
     this.fragment = prefix
     this.fragmentTimer = setTimeout(() => this.clearFragment(), 1600)
-    this.report(true, '已识别 · ' + this.fragment + '（缺少动作）')
+    this.report('recognizing', '已识别 · ' + this.fragment + '（缺少动作）')
   }
   get provider() {
     const w = window as VoiceBrowser
@@ -69,14 +70,15 @@ export class Speech {
     this.stop()
     const ctor = this.provider
     if (!ctor || !window.isSecureContext) {
-      this.report(false, '当前环境无法转写，可用文字指令或本地聆听。')
+      this.report('off', '当前环境无法转写，可用文字指令或声音感知。')
       return
     }
     const epoch = ++this.epoch
     this.active = true
     this.attempts = 0
     const listen = () => {
-      if (epoch !== this.epoch || document.hidden) return
+      if (epoch !== this.epoch) return
+      if (document.hidden) return this.stop()
       try {
         const v = (this.recognition = new ctor())
         v.lang = 'zh-CN'
@@ -85,23 +87,26 @@ export class Speech {
         const committed = new Set<number>()
         const current = () => epoch === this.epoch && this.recognition === v
         v.onstart = () => {
-          if (current()) this.report(true, '正在听中文指令 · 试试“慢慢旋转”')
+          if (!current()) return
+          clearTimeout(this.timer)
+          this.report('ready', '正在听中文指令 · 试试“慢慢旋转”')
         }
         v.onresult = (e) => {
           if (!current() || document.hidden) return
+          clearTimeout(this.timer)
           for (let i = e.resultIndex; i < e.results.length; i++) {
             const row = e.results[i],
               t = row[0].transcript.trim()
             if (!t || committed.has(i)) continue
             this.attempts = 0
             if (!row.isFinal) {
-              this.report(true, '识别中 · ' + t)
+              this.report('recognizing', '识别中 · ' + t)
               continue
             }
             committed.add(i)
             const phrase = this.joinFragment(t)
             if (!phrase) continue
-            this.report(true, '已转写 · ' + phrase)
+            this.report('transcribed', '已转写 · ' + phrase)
             this.command(phrase)
             if (!current()) return
           }
@@ -110,22 +115,28 @@ export class Speech {
           if (!current()) return
           if (e.error === 'no-speech') {
             this.clearFragment()
-            this.report(true, '未检测到语音 · 请再说一次')
+            this.report('ready', '未检测到语音 · 请再说一次')
             return
           }
           this.stop(errors[e.error] ?? '语音转写失败（' + e.error + '），请输入文字。')
         }
         v.onend = () => {
           if (!current()) return
+          clearTimeout(this.timer)
           this.recognition = undefined
           this.clearFragment()
           if (++this.attempts > 2 || document.hidden) {
-            this.stop('语言识别已结束')
+            this.stop('语音识别已结束')
             return
           }
+          this.report('connecting', '正在重新连接语音识别…')
           this.timer = window.setTimeout(listen, 360)
         }
-        this.report(true, '正在连接中文语音识别…')
+        this.report('connecting', '正在连接中文语音识别…')
+        // A provider can exist but never acknowledge start. Don't leave the mic open indefinitely.
+        this.timer = setTimeout(() => {
+          if (current()) this.stop('语音识别连接超时，请重试或改用声音感知。')
+        }, 15000)
         v.start()
       } catch {
         this.stop('无法开启语音，请用文字输入。')
@@ -133,7 +144,7 @@ export class Speech {
     }
     listen()
   }
-  stop(reason = '语言识别已关闭') {
+  stop(reason = '语音识别已关闭') {
     ++this.epoch
     clearTimeout(this.timer)
     this.clearFragment()
@@ -145,6 +156,6 @@ export class Speech {
       /* Already disconnected. */
     }
     this.recognition = undefined
-    if (was) this.report(false, reason)
+    if (was) this.report('off', reason)
   }
 }
